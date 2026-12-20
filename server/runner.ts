@@ -123,6 +123,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { SessionState, canSteer, claudeSessionEvents, steerDecision } from './sessionstate.ts';
 import { Acp, Updates, acpExited, GOOGLE_VERIFICATION, agyLoginArgs, agyBin, agyStartFailure, agySupportsSteer, isAcpSteerBusy, isAcpSteerDeclined, allowPermission, guardedPermission, googleModels, bridgeServer, BRIDGE, readOnlyPermission, parseAgyWarning, stoppedLastTurn, AFTER_STOP_NOTE, type AcpChild, type AcpPromptResult } from './antigravity.ts';
 import { agentSpec, wrapperMode, antigravityModel, fullAccessCalls, lowReasoningCalls, modelCall, readOnlyCalls, resumeWay, sessionModels, traitCalls, withConfig, withInstructions, type AcpAgentSpec, type AcpCall, type AcpSession } from './acpagents.ts';
+import { geminiCommand } from './geminiprofile.ts';
 import { acpSpawn, remember } from './acpprobe.ts';
 import { type Provider, KINDS, loginFileFacts, LOOP_KINDS, accountOf, accountsOf as providerAccountsOf, baseIdOf, cachedProviderSubPcts, knownAccountEmails, orderedAccountsOf, agentKeyEnv, agyAccountEnv, cannotRunText, claudeCannotRun, refusedModel, codexAccountEnv, agyRun, needsKey, providerStatus, providerModels, loginCommandsOf, signedInQuiet, tierModelsFor, claudeEnv, claudeSettings, codexBin, codexCli, credentialToUse, elsewhereProblem, engineOf, getProvider, runsElsewhere, listProviders, ownerSession, portableSession, readKey, readKeyFor, readSharedKeyFor } from './providers.ts';
 import { freshAgyBeforeCopy, freshAgyBeforeTurn } from './agyfresh.ts';
@@ -4901,7 +4902,9 @@ async function remoteAcp(task: Task, place: Place, flavor: AcpFlavor, provider: 
 function agentCommand(task: Task, flavor: AcpFlavor, provider: Provider) {
   const key = { ...sessionZoneEnv(task), ...(agentKeyEnv(provider, task.owner ?? null) ?? {}) };
   const spec = flavor.spec;
-  return spec ? { bin: spec.bin, args: spec.args, env: { ...(spec.env ?? {}), ...key } } : { bin: 'agy', args: ['acp'], env: key };
+  if (!spec) return { bin: 'agy', args: ['acp'], env: key };
+  const cmd = spec.id === 'gemini' ? geminiCommand(spec.bin, spec.args, key) : { bin: spec.bin, args: spec.args };
+  return { ...cmd, env: { ...(spec.env ?? {}), ...key } };
 }
 
 /**
@@ -5267,6 +5270,8 @@ async function acpTurn(task: Task, run: Run, provider: Provider, message: string
       sess = await acp.request<AcpSession>('session/new', { cwd, mcpServers, ...meta });
       sessionId = sess.sessionId ?? null;
       if (!sessionId) throw new Error(`${flavor.name} started no session.`);
+      if (spec?.id === 'gemini' && task.sessionId && task.sessionProvider === provider.id && !incog)
+        activity(task.id, 'provider', 'Gemini CLI could not resume the old session in this profile. Continuing in a new session with the Dreamshift transcript.');
       if (run.fresh) saveSession(task.id, { sessionId, sessionProvider: provider.id });
       else updateTask(task.id, { sessionId, sessionProvider: provider.id, sessionPlace: placeOf(task).id, reportedContext: undefined });
       if (spec && !incog) message = withInstructions(append, message);

@@ -16,6 +16,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { engineRelay, runAs, type RunAsChild } from './runas.ts';
 import { Acp, acpExited, rejectPermission, type AcpChild } from './antigravity.ts';
 import { acpFailure } from './turnfailure.ts';
+import { geminiCommand } from './geminiprofile.ts';
 import { agentEnv, learn, readPlan, wrapperMode, type AcpAgentSpec, type AcpPlan, type AcpSession, type Learned } from './acpagents.ts';
 import type { OptionDescriptor } from '../web/modeloptions.ts';
 import { acpAuthMethods, type AcpAuthMethod } from './loginmethods.ts';
@@ -80,7 +81,8 @@ export function acpSpawn(spec: AcpAgentSpec, person: string | null | undefined, 
   // `o.zone`: the person's TZ for an agent turn (runner.ts sessionZoneEnv, #2864).
   const basePath = binRuntimePath(bin, base.PATH ?? '');
   const env = { ...base, ...(basePath ? { PATH: basePath } : {}), ...agentEnv(spec, basePath), ...(o.zone ?? {}), ...(o.env ?? {}) };
-  return spawn(bin, args, { cwd: o.cwd ?? os.homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
+  const cmd = spec.id === 'gemini' ? geminiCommand(bin, args, o.env) : { bin, args };
+  return spawn(cmd.bin, cmd.args, { cwd: o.cwd ?? os.homedir(), env, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
 export const notInstalled = (spec: AcpAgentSpec) =>

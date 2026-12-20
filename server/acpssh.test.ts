@@ -21,6 +21,7 @@ const remoteBin = path.join(dir, '.local', 'bin');
 for (const d of [data, log, work, bin, remoteBin]) fs.mkdirSync(d, { recursive: true });
 process.env.TASKDESK_DATA = data;
 process.env.HOME = dir;
+process.env.TASKDESK_KIT_SECRETS = 'file';
 process.env.TASKDESK_ACCOUNT_USAGE = 'off';
 delete process.env.TASKDESK_MODE;
 
@@ -48,6 +49,7 @@ while (i < a.length && a[i].startsWith('-')) {
   i += ['-o', '-R'].includes(a[i]) ? 2 : 1;
 }
 const host = a[i], script = a[i + 1];
+if (script.includes('dummy-gemini-key')) throw new Error('key in SSH argv');
 fs.appendFileSync(${JSON.stringify(path.join(log, 'ssh'))}, host + ' ' + (fwd ? 'R ' : '') + script.slice(0, 60) + '\\n');
 let srv = null;
 if (fwd) {
@@ -104,7 +106,10 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 );
 
 fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ name: 'Sam' }));
-fs.writeFileSync(path.join(data, 'providers.json'), JSON.stringify([{ id: 'kiro', kind: 'acp', agent: 'kiro', name: 'Kiro', models: [''] }]));
+fs.writeFileSync(path.join(data, 'providers.json'), JSON.stringify([
+  { id: 'kiro', kind: 'acp', agent: 'kiro', name: 'Kiro', models: [''] },
+  { id: 'gemini', kind: 'acp', agent: 'gemini', name: 'Gemini CLI', models: [''], key: 'AGENT_GEMINI_GEMINI_API_KEY' },
+]));
 fs.writeFileSync(path.join(data, 'places.json'), JSON.stringify([{ id: 'box', name: 'Box', ssh: 'box.example.com', home: dir }]));
 
 const store = await import('./store.ts');
@@ -211,4 +216,41 @@ test('when the hub stops answering /ping (silent SSH network drop), the remote w
     fwd.close();
     if (exited === null) child.kill('SIGKILL');
   }
+});
+
+test('Gemini on SSH carries the transcript across profiles once and resumes the new session on the next turn', async () => {
+  const { storeKeyFor } = await import('./providers.ts');
+  storeKeyFor(null, 'AGENT_GEMINI_GEMINI_API_KEY', 'dummy-gemini-key');
+  fs.writeFileSync(path.join(remoteBin, 'gemini'), `#!${process.execPath}
+const fs = require('node:fs');
+const home = process.env.GEMINI_CLI_HOME;
+const settings = JSON.parse(fs.readFileSync(home + '/.gemini/settings.json', 'utf8'));
+if (home !== process.env.HOME + '/.dreamshift-gemini-key' || settings.security.auth.selectedType !== 'gemini-api-key' || process.env.GEMINI_API_KEY !== 'dummy-gemini-key') process.exit(2);
+const out = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n');
+require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+  const { id, method, params } = JSON.parse(line);
+  if (method === 'initialize') return out({ id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } });
+  if (method === 'session/load' && params.sessionId !== 'key-session') return out({ id, error: { code: -32603, message: 'Internal error' } });
+  if (method === 'session/new') return out({ id, result: { sessionId: 'key-session' } });
+  if (method === 'session/prompt') {
+    const text = JSON.stringify(params.prompt).includes('PRIOR_SENTINEL') ? 'carried over' : 'resumed';
+    out({ method: 'session/update', params: { sessionId: 'key-session', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } });
+    return out({ id, result: { stopReason: 'end_turn' } });
+  }
+  if (id !== undefined) out({ id, result: {} });
+});
+`, { mode: 0o755 });
+  const t = store.createTask({ prompt: 'start', cwd: work, model: '', provider: 'gemini', place: 'box' });
+  store.addEvent(t.id, { kind: 'user', text: 'PRIOR_SENTINEL', mode: 'continue', by: 'person' });
+  store.updateTask(t.id, { sessionProvider: 'gemini', sessionId: 'old-session', sessionPlace: 'box' });
+  for (const answer of ['carried over', 'resumed']) {
+    await send(t.id, 'continue', 'continue', 'person');
+    await until(answer, () => !store.getTask(t.id)?.busy && store.getEvents(t.id).some((e) => e.kind === 'assistant' && e.text === answer), 12000, {
+      detail: () => JSON.stringify(store.getEvents(t.id).map((e) => [e.kind, 'text' in e && e.text?.slice(0, 200)])),
+    });
+    assert.equal(store.getTask(t.id)?.sessionId, 'key-session');
+    assert.equal(store.getTask(t.id)?.place, 'box');
+  }
+  assert.equal(store.getEvents(t.id).filter((e) => e.kind === 'activity' && e.text.includes('Dreamshift transcript')).length, 1);
+  assert.ok(!JSON.stringify(store.getEvents(t.id)).includes('dummy-gemini-key'));
 });

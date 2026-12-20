@@ -125,3 +125,18 @@ test('probe cache: per agent and person, and forgetting a person matches every e
   // A one-person computer (person null) has its own entries.
   assert.ok(probeKeyOf(probeKey('kiro', null), 'kiro', null) && !probeKeyOf(a, 'kiro', null));
 });
+
+test('Gemini CLI offers the AI Studio link once, including when the agent also advertises the key', () => {
+  const p = { kind: 'acp', agent: 'gemini' };
+  for (const place of [shared, single, computer]) {
+    const methods = loginMethodsOf(p, place, { acp: 'gemini', acpAuth: [{ type: 'env_var', name: 'Key', id: 'api', vars: ['GEMINI_API_KEY'], link: 'https://example.com' }] });
+    assert.match(methods[0].hint!, /personal Google accounts/);
+    const keys = methods.filter((m) => m.kind === 'key');
+    assert.equal(keys.length, 1);
+    assert.equal(keys[0].link, 'https://aistudio.google.com/apikey');
+    assert.equal(keys[0].keyName, 'AGENT_GEMINI_GEMINI_API_KEY');
+    assert.match(keys[0].hint!, /separate Gemini CLI profile/);
+  }
+  assert.equal(AGENTS.find((a) => a.id === 'gemini')?.docs, 'https://geminicli.com');
+  assert.deepEqual(ids(loginMethodsOf(p, oldWrapper, { acp: 'gemini' })), ['login']);
+});

@@ -55,6 +55,9 @@ export type AcpAgentSpec = {
   docs?: string;
   /** An API key the agent reads from this environment variable instead of a sign-in (KIRO_API_KEY, CURSOR_API_KEY, …). */
   keyEnv?: string;
+  /** Key creation page and guidance when they differ from the general docs. */
+  keyLink?: string;
+  keyHint?: string;
   /** Sign-in files under the home. The run-as wrapper copies only these for `--shared-from` (deploy/taskdesk-as). */
   authFiles?: string[];
   /** `_meta` of a turn's session/new, session/load and session/resume (Grok: `yoloMode`, full access without asking for
@@ -166,10 +169,12 @@ export const AGENTS: AcpAgentSpec[] = [
     // A plain start signs in (a Google link, then a code) and stays open: the person types /quit after.
     login: [],
     fullAccessModes: ['yolo'],
-    hint: 'Google\'s Gemini CLI: sign in with your Google account or a Gemini API key.',
+    hint: 'For personal Google accounts, use a Gemini API key from Google AI Studio or choose Google Antigravity.',
     short: 'Use a Gemini API key.',
     docs: 'https://geminicli.com',
     keyEnv: 'GEMINI_API_KEY',
+    keyLink: 'https://aistudio.google.com/apikey',
+    keyHint: 'Dreamshift uses a separate Gemini CLI profile for this key. Existing chats continue from their Dreamshift transcript if the original session is unavailable.',
     limitMark: 'none',
     authFiles: ['.gemini/oauth_creds.json'],
   },
@@ -274,7 +279,7 @@ export const AGENTS: AcpAgentSpec[] = [
     env: { QWEN_CODE_SKIP_UPDATE_CHECK_ONCE: 'true' },
     login: [],
     fullAccessModes: ['yolo'],
-    hint: 'Alibaba\'s Qwen Code agent: sign in with Qwen OAuth or an API key (start qwen).',
+    hint: 'Use a Qwen subscription, a Qwen Cloud or ModelStudio key, or another provider such as OpenRouter.',
     short: 'Bring a key from OpenRouter or another provider.',
     docs: 'https://qwenlm.github.io/qwen-code-docs/en/users/overview',
     limitMark: 'none',

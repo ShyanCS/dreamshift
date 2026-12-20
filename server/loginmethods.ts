@@ -140,10 +140,23 @@ function acpMethods(p: { kind: string; agent?: string }, spec: AcpAgentSpec, pla
       const command = [cmds.acpStart, ...(m.args ?? []).map(quote)].join(' ');
       if (!out.some((x) => x.command === command)) out.push({ id: `acp:${m.id}`, label: m.name, kind: 'terminal', command, ...(m.description ? { hint: m.description } : {}) });
     }
-    if (m.type === 'env_var' && agentKeysHere(place))
-      for (const v of m.vars ?? []) if (!out.some((x) => x.keyName === agentStoreKey(p, v))) out.push({ id: `acp:${m.id}:${v}`, label: m.name, kind: 'key', keyName: agentStoreKey(p, v), hint: m.description || `The agent gets it as ${v}; no sign-in needed.`, ...(m.link ? { link: m.link, linkFromAgent: true } : {}) });
+    if (m.type !== 'env_var' || !agentKeysHere(place)) continue;
+    for (const v of m.vars ?? []) {
+      // Prefer a known key creation page and its guidance over an agent-supplied URL.
+      if (v === spec.keyEnv && spec.keyLink) continue;
+      const keyName = agentStoreKey(p, v);
+      if (!out.some((x) => x.keyName === keyName)) out.push({ id: `acp:${m.id}:${v}`, label: m.name, kind: 'key', keyName, hint: m.description || `The agent gets it as ${v}; no sign-in needed.`, ...(m.link ? { link: m.link, linkFromAgent: true } : {}) });
+    }
   }
-  if (spec.keyEnv && agentKeysHere(place) && !out.some((x) => x.keyName === agentStoreKey(p, spec.keyEnv!))) out.push({ id: 'key', label: `${spec.label} API key`, kind: 'key', keyName: agentStoreKey(p, spec.keyEnv), hint: `The agent gets it as ${spec.keyEnv}; no sign-in needed.`, ...(spec.docs ? { link: spec.docs } : {}) });
+  if (spec.keyEnv && agentKeysHere(place)) {
+    const keyName = agentStoreKey(p, spec.keyEnv);
+    const link = spec.keyLink ?? spec.docs;
+    if (!out.some((x) => x.keyName === keyName)) out.push({
+      id: 'key', label: `${spec.label} API key`, kind: 'key', keyName,
+      hint: spec.keyHint ?? `The agent gets it as ${spec.keyEnv}; no sign-in needed.`,
+      ...(link ? { link } : {}),
+    });
+  }
   return out;
 }
 

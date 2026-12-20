@@ -343,3 +343,15 @@ test("an agent's own key and settings reach it on the computer, never what decid
   for (const k of ['GEMINI_API_KEY', 'KIRO_API_KEY', 'GOOSE_MODE', 'PI_SKIP_VERSION_CHECK', 'MUSE_EXPERIMENTAL_ACP']) assert.equal(agent.agentEnvOk(k), true, k);
   for (const k of ['PATH', 'HOME', 'SHELL', 'NODE_OPTIONS', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'BASH_ENV', 'CLAUDE_CONFIG_DIR', 'TASKDESK_DATA', 'lower_case']) assert.equal(agent.agentEnvOk(k), false, k);
 });
+
+test('paired computer selects the Gemini key profile in its own home', async () => {
+  const { geminiCommand } = await import('./geminiprofile.ts');
+  const env = { GEMINI_API_KEY: 'dummy-computer-key' };
+  const cmd = geminiCommand(process.execPath, ['-e', 'console.log(JSON.stringify([process.env.GEMINI_CLI_HOME, !!process.env.GEMINI_API_KEY]))'], env);
+  const child = mc.spawnOnMac('ann', { argv: [cmd.bin, ...cmd.args], cwd, env, taskId: 'gemini-profile', label: 'Gemini CLI session', kind: 'agent' });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  const code = await new Promise((resolve) => child.on('exit', resolve));
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(out), [path.join(dir, '.dreamshift-gemini-key'), true]);
+});

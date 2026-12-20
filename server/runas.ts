@@ -150,6 +150,9 @@ export function runAsCommand(person: RunAsPerson, mode: RunAsMode, argv: string[
     if (/[\0\n]/.test(v)) throw new Error(`runAs: env value of ${k} has a newline`);
     envArgs.push('--env', `${k}=${v}`);
   }
+  // Older wrappers accept the key but can still use a saved Google login in the person's profile.
+  if ((mode === 'incognito' ? engine : mode) === 'acp-gemini' && opts.secrets?.GEMINI_API_KEY && !wrapperKnows(wrapperPath(), 'agent_secrets=gemini'))
+    throw new Error('Update taskdesk-as on this server to use a Gemini CLI API key safely.');
   const lines: string[] = [];
   for (const [k, v] of Object.entries(opts.secrets ?? {})) {
     if (!secretAllowed(mode === 'incognito' && engine !== 'claude' ? (engine as RunAsMode) : mode, k)) throw new Error(`runAs: secret key not allowed: ${k}`);
