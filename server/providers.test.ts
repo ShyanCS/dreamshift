@@ -16,6 +16,13 @@ test('every provider hint has its German, Spanish and French text on the web, th
     tables.push([`iPhone ${lang}`, JSON.parse(fs.readFileSync(new URL(`../ios/Dreamshift/i18n/i18n-${lang}-server.json`, import.meta.url), 'utf8'))]);
     tables.push([`Android ${lang}`, JSON.parse(fs.readFileSync(new URL(`../android/app/src/main/assets/i18n/${lang}-server.json`, import.meta.url), 'utf8'))]);
   }
+  const { agentSpec } = await import('./acpagents.ts');
+  const qwenHint = agentSpec('qwen-code')!.hint;
+  for (const [where, table] of tables) {
+    const hint: string = table[qwenHint];
+    assert.ok(hint, `qwen-code: no ${where} text for "${qwenHint}"`);
+    assert.doesNotMatch(hint, /OAuth/i, where);
+  }
   for (const [kind, info] of Object.entries(KINDS)) {
     // A hint still written with the old name has its text under the new one (#4856 changes those hints).
     if (!info.hint || /Taskdesk/.test(info.hint)) continue;

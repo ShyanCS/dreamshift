@@ -71,7 +71,7 @@ enum TourModel {
         case `continue`
     }
 
-    /// Agents of a maker that now work with a key, not a sign-in (web/tourmodel.ts KEY_AGENTS).
+    /// Agents that accept a key, so the next step says Continue.
     static let keyAgents: Set<String> = ["gemini", "qwen-code"]
 
     static func go(kind: String, agent: String?, label: String) -> Go {

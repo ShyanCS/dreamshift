@@ -116,7 +116,7 @@ export function ProviderWizard({ initialKind, initialAgent, existing, onClose, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const shown = useMemo(() => (catalog ? visibleEntries(catalog.entries, { more, query }) : []), [catalog, more, query]);
+  const shown = useMemo(() => (catalog ? visibleEntries(catalog.entries, { more, query, hintText: serverText }) : []), [catalog, more, query, tr]);
   useEffect(() => setActive(0), [query, more]);
 
   /** Picks an entry: one already added (one sign-in per person) goes straight to its sign-in. */

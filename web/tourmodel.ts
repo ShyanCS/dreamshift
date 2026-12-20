@@ -38,7 +38,7 @@ export function tourChoices<E extends Entry>(entries: E[]): TourChoices<E> {
   return { plan: pick(PLAN_KINDS), pay: pick(PAY_KINDS), agents: parts, agentCount: agents.length };
 }
 
-/** Agents of a maker that now work with a key, not a sign-in (Gemini CLI: a Gemini API key; Qwen Code: a key from OpenRouter or another provider). */
+/** Agents that accept a key, so the next step says Continue. */
 export const KEY_AGENTS = ['gemini', 'qwen-code'];
 
 /** What the footer's main button says: a sign-in names the provider; a key, a local model or an open agent goes on. */

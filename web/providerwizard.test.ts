@@ -32,6 +32,14 @@ test('the first step: the main kinds, the agents behind Show more, a search over
   assert.deepEqual(visibleEntries(CATALOG, { more: false, query: 'zzz' }), []);
 });
 
+test('provider search finds both the translated hint and the original', () => {
+  const entry = e('acp', 'Qwen Code', { agent: 'qwen-code', hint: 'Use a Qwen subscription.' });
+  const hintText = (hint: string) => hint === entry.hint ? 'Nutze ein Qwen-Abo.' : hint;
+  for (const query of ['Qwen-Abo', 'subscription']) {
+    assert.deepEqual(visibleEntries([entry], { more: false, query, hintText }), [entry]);
+  }
+});
+
 test('steps: Claude goes straight to its sign-in; kinds without settings skip Settings', () => {
   assert.deepEqual(stepsOf({ kind: 'claude' }), ['provider', 'signin']);
   assert.deepEqual(stepsOf({ kind: 'codex' }), ['provider', 'identity', 'signin']);

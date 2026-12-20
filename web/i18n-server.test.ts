@@ -20,6 +20,17 @@ test('every server text has German, Spanish and French that keep their placehold
   }
 });
 
+test('the signed-out status translates the agent hint and keeps unknown hints intact', async () => {
+  const { agentSpec } = await import('../server/acpagents.ts');
+  const hint = agentSpec('qwen-code')!.hint;
+  for (const lang of ['de', 'es', 'fr'] as const) {
+    const translated = serverTextIn(lang, hint);
+    assert.notEqual(translated, hint);
+    assert.ok(serverTextIn(lang, `Not signed in: ${hint}`).endsWith(translated));
+    assert.ok(serverTextIn(lang, 'Not signed in: run my-cli').endsWith('run my-cli'));
+  }
+});
+
 test('every template matches its own English and keeps the variable parts', () => {
   for (const key of Object.keys(DE_SERVER)) {
     const tpl = templateOf(key);

@@ -22,8 +22,8 @@ export const entryKey = (e: Pick<CatalogEntry, 'kind' | 'agent'>) => (e.kind ===
 
 /** What the first step lists: a search looks through every entry (label, hint, vendor, id); without one the main kinds,
  *  plus the agents once "Show more" is on. Order: the catalog's (main kinds first, then the agents). */
-export function visibleEntries(entries: CatalogEntry[], o: { more: boolean; query: string }): CatalogEntry[] {
-  if (terms(o.query).length) return rankBy(entries, o.query, (e) => [e.label, e.hint, e.vendor, e.agent ?? e.kind]);
+export function visibleEntries(entries: CatalogEntry[], o: { more: boolean; query: string; hintText?: (hint: string) => string }): CatalogEntry[] {
+  if (terms(o.query).length) return rankBy(entries, o.query, (e) => [e.label, o.hintText?.(e.hint), e.hint, e.vendor, e.agent ?? e.kind]);
   return entries.filter((e) => o.more || MAIN_KINDS.includes(e.kind));
 }
 

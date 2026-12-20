@@ -60,6 +60,21 @@ test('Gemini CLI points personal accounts to a key in AI Studio', () => {
   }
 });
 
+test('Qwen Code offers a subscription or provider keys in its terminal, without a Qwen OAuth option', () => {
+  const qwen = AGENTS.find((a) => a.id === 'qwen-code')!;
+  assert.match(qwen.short, /Qwen subscription.*API key/);
+  for (const place of [computer, single, shared, oldWrapper]) {
+    const methods = loginMethodsOf({ kind: 'acp', agent: qwen.id }, place, { acp: 'qwen' });
+    assert.deepEqual(ids(methods), ['login']);
+    const [login] = methods;
+    assert.equal(login.kind, 'terminal');
+    assert.equal(login.command, 'qwen');
+    assert.match(login.hint ?? '', /start qwen.*Qwen subscription.*API key/i);
+    for (const provider of ['QwenCloud', 'Alibaba ModelStudio', 'OpenRouter']) assert.ok(login.hint?.includes(provider), provider);
+    assert.doesNotMatch(login.hint ?? '', /OAuth/i);
+  }
+});
+
 test('ACP agents: their sign-in in a terminal, the agent\'s own methods, their key env (also on a shared server)', () => {
   const kiro = loginMethodsOf({ kind: 'acp', agent: 'kiro' }, computer, { acp: "'kiro-cli' 'login'", acpStart: "'kiro-cli' 'acp'" });
   assert.deepEqual(ids(kiro), ['login', 'key']);

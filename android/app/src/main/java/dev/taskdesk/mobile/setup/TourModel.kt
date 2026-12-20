@@ -66,7 +66,7 @@ object TourModel {
         data object Continue : Go()
     }
 
-    /** Agents of a maker that now work with a key, not a sign-in (web/tourmodel.ts KEY_AGENTS). */
+    /** Agents that accept a key, so the next step says Continue. */
     val KEY_AGENTS = setOf("gemini", "qwen-code")
 
     fun go(kind: String, agent: String?, label: String): Go = when {

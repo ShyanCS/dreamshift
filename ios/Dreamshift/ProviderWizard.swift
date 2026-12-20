@@ -93,9 +93,14 @@ enum ProviderWizard {
 
     static func visibleEntries(_ entries: [CatalogEntry], more: Bool, query: String) -> [CatalogEntry] {
         if !SearchMatch.terms(query).isEmpty {
-            return SearchMatch.rank(entries, query) { [$0.label, $0.hint, $0.vendor, $0.agent ?? $0.kind] }
+            return SearchMatch.rank(entries, query) { [$0.label, tr($0.hint), $0.hint, $0.vendor, $0.agent ?? $0.kind] }
         }
         return entries.filter { more || mainKinds.contains($0.kind) }
+    }
+
+    static func statusText(_ status: String, for entry: CatalogEntry) -> String {
+        guard entry.kind == "acp", status == "Not signed in: \(entry.hint)" else { return status }
+        return tr("Not signed in: {hint}", ["hint": tr(entry.hint)])
     }
 
     static func moreCount(_ entries: [CatalogEntry]) -> Int {
@@ -601,7 +606,7 @@ struct ProviderWizardView: View {
                                 }
                             }
                             if !e.hint.isEmpty {
-                                Text(e.hint, highlighting: query).font(.caption).foregroundStyle(Palette.inkMuted).fixedSize(horizontal: false, vertical: true)
+                                Text(tr(e.hint), highlighting: query).font(.caption).foregroundStyle(Palette.inkMuted).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         Spacer(minLength: 4)
@@ -728,7 +733,7 @@ struct ProviderWizardView: View {
                             Badge(p.ready ? tr("Ready") : tr("Not ready"), tone: p.ready ? .neutral : .bad, size: .sm)
                         }
                         if !p.status.isEmpty {
-                            Text(p.status).font(.footnote).foregroundStyle(p.ready ? Palette.inkMuted : Palette.danger)
+                            Text(ProviderWizard.statusText(p.status, for: entry)).font(.footnote).foregroundStyle(p.ready ? Palette.inkMuted : Palette.danger)
                         }
                         if entry.installed == false, let cmd = entry.install, !cmd.isEmpty {
                             Text(tr("Run this command on the server to install it:")).font(.caption).foregroundStyle(Palette.inkMuted)

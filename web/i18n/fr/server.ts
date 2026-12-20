@@ -380,6 +380,7 @@ export const FR_SERVER: Record<string, string> = {
   "Meta's Muse Code agent (muse login).": "L’agent Muse Code de Meta (muse login).",
   "Block's open-source goose agent with the provider you set up in it (goose configure).": "L’agent open source goose de Block avec le fournisseur que vous y configurez (goose configure).",
   "Alibaba's Qwen Code agent: sign in with Qwen OAuth or an API key (start qwen).": "L’agent Qwen Code d’Alibaba : connectez-vous avec Qwen OAuth ou une clé API (lancez qwen).",
+  "Start qwen and use a Qwen subscription or an API key from QwenCloud, Alibaba ModelStudio or a provider like OpenRouter.": "Lancez qwen et utilisez un abonnement Qwen ou une clé API de QwenCloud, d’Alibaba ModelStudio ou d’un fournisseur comme OpenRouter.",
   "This agent takes no key named {key}.": "Cet agent n’accepte aucune clé nommée {key}.",
   "Unknown sign-in method.": "Méthode de connexion inconnue.",
   "{email} is already added on {name}. Sign in with a different account, or remove this duplicate.": "{email} est déjà ajouté sur {name}. Connectez-vous avec un autre compte ou supprimez ce doublon.",
@@ -638,5 +639,6 @@ export const FR_SERVER: Record<string, string> = {
   "Sign in with your Copilot plan.": "Connectez-vous avec votre forfait Copilot.",
   "Sign in with your xAI account.": "Connectez-vous avec votre compte xAI.",
   "Sign in with your Meta account.": "Connectez-vous avec votre compte Meta.",
+  "Use a Qwen subscription or an API key.": "Utilisez un abonnement Qwen ou une clé API.",
   "Bring a key from OpenRouter or another provider.": "Apportez une clé d'OpenRouter ou d'un autre fournisseur.",
 };

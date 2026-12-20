@@ -34,8 +34,12 @@ object ProviderWizard {
 
     fun visibleEntries(entries: List<CatalogEntry>, more: Boolean, query: String): List<CatalogEntry> {
         if (SearchMatch.terms(query).isEmpty()) return entries.filter { more || it.kind in MAIN_KINDS }
-        return SearchMatch.rank(entries, query) { e -> listOf(tr(e.label), e.label, e.hint, e.vendor, e.agent ?: e.kind) }
+        return SearchMatch.rank(entries, query) { e -> listOf(tr(e.label), e.label, tr(e.hint), e.hint, e.vendor, e.agent ?: e.kind) }
     }
+
+    fun statusText(status: String, entry: CatalogEntry): String =
+        if (entry.kind == "acp" && status == "Not signed in: ${entry.hint}") tr("Not signed in: {hint}", "hint" to tr(entry.hint))
+        else status
 
     fun moreCount(entries: List<CatalogEntry>): Int = entries.count { it.kind !in MAIN_KINDS }
 

@@ -29,6 +29,7 @@
   "Account switched from {from} to this computer's Claude login: {reason}": "Konto gewechselt von {from} zur Claude-Anmeldung dieses Computers: {reason}",
   "Account switched from {from} to {to}: {reason}": "Konto gewechselt von {from} zu {to}: {reason}",
   "Alibaba's Qwen Code agent: sign in with Qwen OAuth or an API key (start qwen).": "Alibabas Qwen-Code-Agent: Anmeldung mit Qwen OAuth oder einem API-Schlüssel (qwen starten).",
+  "Start qwen and use a Qwen subscription or an API key from QwenCloud, Alibaba ModelStudio or a provider like OpenRouter.": "Starte qwen und nutze ein Qwen-Abo oder einen API-Schlüssel von QwenCloud, Alibaba ModelStudio oder einem Anbieter wie OpenRouter.",
   "Allow it to run your tasks, or refuse it.": "Erlaube ihm, deine Chats auszuführen, oder lehne ab.",
   "Amazon's Kiro agent: sign in with kiro-cli login (AWS Builder ID or your company login).": "Amazons Kiro-Agent: Anmeldung mit kiro-cli login (AWS Builder ID oder dein Firmen-Login).",
   "An admin runs sudo scripts/remove-person.sh {id} on the server to stop their connector gateway and lock their Linux user.": "Ein Admin führt auf dem Server sudo scripts/remove-person.sh {id} aus, um das Konnektor-Gateway der Person zu stoppen und ihren Linux-Benutzer zu sperren.",
@@ -622,5 +623,6 @@
   "Sign in with your Copilot plan.": "Melde dich mit deinem Copilot-Tarif an.",
   "Sign in with your xAI account.": "Melde dich mit deinem xAI-Konto an.",
   "Sign in with your Meta account.": "Melde dich mit deinem Meta-Konto an.",
+  "Use a Qwen subscription or an API key.": "Nutze ein Qwen-Abo oder einen API-Schlüssel.",
   "Bring a key from OpenRouter or another provider.": "Bring einen Schlüssel von OpenRouter oder einem anderen Anbieter mit."
 }

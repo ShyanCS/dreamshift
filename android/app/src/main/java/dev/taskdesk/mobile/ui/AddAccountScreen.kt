@@ -232,7 +232,7 @@ fun AddAccountScreen(api: Api, shared: Boolean, adds: Boolean = shared, connecto
                                 if (ProviderWizard.reuses(e, existing)) Text(tr("Added"), style = MaterialTheme.typography.labelSmall, color = p.inkMuted)
                                 if (e.installed == false) Text(tr("Not installed"), style = MaterialTheme.typography.labelSmall, color = p.danger)
                             }
-                            if (e.hint.isNotBlank()) Text(e.hint, style = MaterialTheme.typography.bodySmall, color = p.inkFaint)
+                            if (e.hint.isNotBlank()) Text(tr(e.hint), style = MaterialTheme.typography.bodySmall, color = p.inkFaint)
                         }
                     }
                     if (shown.isEmpty() && query.isNotBlank()) SearchEmpty(query, tr("providers or agents"), { query = "" })
@@ -323,7 +323,7 @@ fun AddAccountScreen(api: Api, shared: Boolean, adds: Boolean = shared, connecto
                         }
                         else -> {
                             Text(pr.name, color = p.ink, fontWeight = FontWeight.SemiBold)
-                            if (pr.status.isNotBlank()) Text(pr.status, style = MaterialTheme.typography.bodySmall, color = if (pr.ready) p.inkMuted else p.danger)
+                            if (pr.status.isNotBlank()) Text(ProviderWizard.statusText(pr.status, e), style = MaterialTheme.typography.bodySmall, color = if (pr.ready) p.inkMuted else p.danger)
                             val cmd = e.install
                             if (e.installed == false && !cmd.isNullOrBlank()) {
                                 Text(tr("Run this command on the server to install it:"), style = MaterialTheme.typography.bodySmall, color = p.inkMuted)

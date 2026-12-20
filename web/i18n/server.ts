@@ -22,7 +22,7 @@ const SERVER_DICTS: Record<Exclude<Lang, 'en'>, { server: Record<string, string>
 
 /** The placeholders whose value is itself a server text (or a list of them, "a, b"), translated again. A place can be
  *  the server's or a device's default name ("Alex's server", "Alex's MacBook Pro"): ownedPlace below. */
-const DEEP = new Set(['place', 'reason', 'why', 'text', 'what', 'scopes', 'status', 'priority', 'connector', 'effort']);
+const DEEP = new Set(['place', 'reason', 'why', 'text', 'what', 'scopes', 'status', 'hint', 'priority', 'connector', 'effort']);
 
 type Template = { key: string; re: RegExp; names: string[] };
 
