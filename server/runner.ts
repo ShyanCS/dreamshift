@@ -5271,7 +5271,7 @@ async function acpTurn(task: Task, run: Run, provider: Provider, message: string
       sessionId = sess.sessionId ?? null;
       if (!sessionId) throw new Error(`${flavor.name} started no session.`);
       if (spec?.id === 'gemini' && task.sessionId && task.sessionProvider === provider.id && !incog)
-        activity(task.id, 'provider', 'Gemini CLI could not resume the previous session. The new session uses the Dreamshift transcript. If older messages are missing, ask Gemini to look them up in this chat.');
+        activity(task.id, 'provider', 'Gemini CLI could not resume the previous session. The new session uses the Dreamshift transcript, which may omit older messages. Ask Gemini to look them up in this chat, or paste the missing instructions here if lookup is unavailable.');
       if (run.fresh) saveSession(task.id, { sessionId, sessionProvider: provider.id });
       else updateTask(task.id, { sessionId, sessionProvider: provider.id, sessionPlace: placeOf(task).id, reportedContext: undefined });
       if (spec && !incog) message = withInstructions(append, message);

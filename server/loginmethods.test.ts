@@ -136,6 +136,8 @@ test('Gemini CLI offers the AI Studio link once, including when the agent also a
     assert.equal(keys[0].link, 'https://aistudio.google.com/apikey');
     assert.equal(keys[0].keyName, 'AGENT_GEMINI_GEMINI_API_KEY');
     assert.match(keys[0].hint!, /separate Gemini CLI profile/);
+    assert.match(keys[0].hint!, /does not copy folder trust settings/);
+    assert.match(keys[0].hint!, /tools may be unavailable/);
   }
   assert.equal(AGENTS.find((a) => a.id === 'gemini')?.docs, 'https://geminicli.com');
   assert.deepEqual(ids(loginMethodsOf(p, oldWrapper, { acp: 'gemini' })), ['login']);

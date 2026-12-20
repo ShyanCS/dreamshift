@@ -284,7 +284,9 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   const second = fs.readFileSync(path.join(log, 'gemini-turn-1'), 'utf8');
   assert.ok(first.includes('ORIGINAL_GOAL') && first.includes('RECENT_DETAIL'));
   assert.ok(!first.includes('Use silver for the header'));
-  assert.ok(first.includes('read_history'));
+  assert.match(first, /if `read_history` is available/i);
+  assert.match(first, /cannot send a question card.*missing in plain chat and pause/i);
+  assert.match(first, /never use this fallback to request secrets or approval/i);
   assert.ok(!second.includes('ORIGINAL_GOAL') && !second.includes('RECENT_DETAIL'));
 
   const { toItem } = await import('../shared/items/chatitem.ts');
@@ -294,5 +296,6 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   assert.ok(item?.type === 'activity');
   assert.equal(item.summaryKey, 'New Gemini session');
   assert.match(item.text, /older messages.*look them up/i);
+  assert.match(item.text, /paste.*missing instructions.*lookup is unavailable/i);
   assert.ok(!JSON.stringify(store.getEvents(t.id)).includes('dummy-gemini-key'));
 });

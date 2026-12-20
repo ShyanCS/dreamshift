@@ -15,6 +15,7 @@ process.env.TASKDESK_MOBILE = '0';
 
 const store = await import('./store.ts');
 const { transcript, buildHandover, HANDOVER_CHARS } = await import('./runner.ts');
+const { agentAppend } = await import('./prompts.ts');
 const { dreamshiftTools } = await import('./tools.ts');
 const { noteToolCall, clearToolCallsCache } = await import('./toolcalls.ts');
 const { READ_HISTORY_MAX_CHARS, handoverSummary } = await import('./sessionhandover.ts');
@@ -217,7 +218,11 @@ test('3 & 4. fixed non-truncated handover summary and explicit instructions surv
   // Explicit handover instructions
   assert.ok(handover.includes('Re-read the decision stack and card statuses'));
   assert.ok(handover.includes('Re-read your bot folder files in ~/.claude/bots/billing-bot'));
-  assert.ok(handover.includes('read_history'));
+  for (const prompt of [handover, agentAppend('Alex')]) {
+    assert.match(prompt, /if `read_history` is available/i);
+    assert.match(prompt, /essential context.*`ask_user`/i);
+    assert.match(prompt, /cannot send a question card.*plain chat and pause instead of guessing/i);
+  }
   // Keeps compatibility phrasing for existing tests
   assert.ok(handover.includes('The conversation so far (oldest first, long parts cut):'));
 });

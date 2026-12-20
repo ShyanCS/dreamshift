@@ -174,7 +174,7 @@ export const AGENTS: AcpAgentSpec[] = [
     docs: 'https://geminicli.com',
     keyEnv: 'GEMINI_API_KEY',
     keyLink: 'https://aistudio.google.com/apikey',
-    keyHint: 'Dreamshift uses a separate Gemini CLI profile for this key. Existing chats continue from their Dreamshift transcript if the original session is unavailable.',
+    keyHint: 'Dreamshift uses a separate Gemini CLI profile for this key. It does not copy folder trust settings, so some tools may be unavailable. If Gemini cannot resume a chat, it uses the Dreamshift transcript.',
     limitMark: 'none',
     authFiles: ['.gemini/oauth_creds.json'],
   },

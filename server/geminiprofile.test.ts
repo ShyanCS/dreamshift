@@ -160,6 +160,34 @@ test('key turns keep the task directory and restrict workspace trust only at the
   }
 });
 
+test('key launches neither import normal folder trust nor override a key profile denial', () => {
+  const home = fs.mkdtempSync(path.join(dir, 'separate-trust-'));
+  const cwd = path.join(home, 'project');
+  fs.mkdirSync(cwd);
+  fs.mkdirSync(path.join(home, '.gemini'));
+  const normal = path.join(home, '.gemini', 'trustedFolders.json');
+  const profile = path.join(home, '.dreamshift-gemini-key');
+  const separate = path.join(profile, '.gemini', 'trustedFolders.json');
+  const allow = JSON.stringify({ [cwd]: 'TRUST_FOLDER' });
+  const deny = JSON.stringify({ [cwd]: 'DO_NOT_TRUST' });
+  fs.writeFileSync(normal, allow);
+  const cmd = geminiCommand(process.execPath, ['-e', `
+    const { GEMINI_CLI_HOME, GEMINI_CLI_TRUSTED_FOLDERS_PATH, GEMINI_CLI_TRUST_WORKSPACE } = process.env;
+    console.log(JSON.stringify([GEMINI_CLI_HOME, GEMINI_CLI_TRUSTED_FOLDERS_PATH, GEMINI_CLI_TRUST_WORKSPACE]));
+  `], key);
+  const launch = () => {
+    const run = spawnSync(cmd.bin, cmd.args, { cwd, env: { HOME: home, ...key }, encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout), [profile, null, null]);
+    assert.equal(fs.readFileSync(normal, 'utf8'), allow);
+  };
+  launch();
+  assert.equal(fs.existsSync(separate), false);
+  fs.writeFileSync(separate, deny);
+  launch();
+  assert.equal(fs.readFileSync(separate, 'utf8'), deny);
+});
+
 test('equivalent private settings are accepted without rewriting, but changed settings still fail closed', () => {
   const home = fs.mkdtempSync(path.join(dir, 'formatted-'));
   const file = path.join(home, '.dreamshift-gemini-key', '.gemini', 'settings.json');

@@ -324,6 +324,14 @@ export function handoverSummary(opts: HandoverSummaryOpts): string {
   return scrubSecrets(`--- Handover summary (always complete, never truncated) ---\n${sections.join('\n\n')}\n--- End handover summary ---`);
 }
 
+// Gemini can accept an MCP server in session/new without exposing its tools in an untrusted folder.
+export const HISTORY_LOOKUP_INSTRUCTION = [
+  'If `read_history` is available, use it to find earlier messages, cards or tool outputs missing from the handover.',
+  'If essential context is still missing, request it with `ask_user`.',
+  'If you cannot send a question card, state what context is missing in plain chat and pause instead of guessing.',
+  'Never use this fallback to request secrets or approval.',
+].join(' ');
+
 /** Explicit instructions for a new session taking over after a model/provider/place/owner switch. */
 export function handoverInstructions(task: Task, hasStack: boolean): string {
   const steps: string[] = [
@@ -337,7 +345,7 @@ export function handoverInstructions(task: Task, hasStack: boolean): string {
   if (task.bot) {
     steps.push(`Re-read your bot folder files in ${task.bot.dir} (bot.md, memory.md, threads.md, journal.md) before continuing.`);
   }
-  steps.push('If earlier messages, cards, or tool outputs were cut from the transcript below, call `read_history` to search or paginate through this chat\'s full history.');
+  steps.push(HISTORY_LOOKUP_INSTRUCTION);
   return `Handover instructions:\n${steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`;
 }
 
