@@ -8,7 +8,7 @@ import { AGENTS } from './acpagents.ts';
 
 const computer = { server: false, shared: false };
 const single = { server: true, shared: false };
-const shared = { server: true, shared: true, agentKeys: true };
+const shared = { server: true, shared: true, agentKeys: true, geminiKeyProfile: true };
 const oldWrapper = { server: true, shared: true };
 const ids = (l: { id: string }[]) => l.map((m) => m.id);
 
@@ -139,4 +139,14 @@ test('Gemini CLI offers the AI Studio link once, including when the agent also a
   }
   assert.equal(AGENTS.find((a) => a.id === 'gemini')?.docs, 'https://geminicli.com');
   assert.deepEqual(ids(loginMethodsOf(p, oldWrapper, { acp: 'gemini' })), ['login']);
+});
+
+test('generic key support alone does not enable Gemini CLI on an older shared server', () => {
+  const previous = { server: true, shared: true, agentKeys: true };
+  const p = { kind: 'acp', agent: 'gemini' };
+  const acpAuth = acpAuthMethods({ authMethods: [{ methodId: 'api', type: 'env_var', vars: [{ name: 'GEMINI_API_KEY' }] }] });
+  assert.deepEqual(ids(loginMethodsOf(p, previous, { acp: 'gemini', acpAuth })), ['login']);
+  assert.deepEqual(ids(loginMethodsOf(p, shared, { acp: 'gemini', acpAuth })), ['login', 'key']);
+  assert.deepEqual(ids(loginMethodsOf({ kind: 'acp', agent: 'kiro' }, previous)), ['key']);
+  assert.ok(ids(loginMethodsOf({ kind: 'antigravity' }, previous)).includes('gemini-key'));
 });

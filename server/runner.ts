@@ -4899,11 +4899,11 @@ async function remoteAcp(task: Task, place: Place, flavor: AcpFlavor, provider: 
 }
 
 /** How an ACP agent starts on another machine: agy, or the agent's own command (its `bin`), with the provider's key. */
-function agentCommand(task: Task, flavor: AcpFlavor, provider: Provider) {
+function agentCommand(task: Task, flavor: AcpFlavor, provider: Provider, node = 'node') {
   const key = { ...sessionZoneEnv(task), ...(agentKeyEnv(provider, task.owner ?? null) ?? {}) };
   const spec = flavor.spec;
   if (!spec) return { bin: 'agy', args: ['acp'], env: key };
-  const cmd = spec.id === 'gemini' ? geminiCommand(spec.bin, spec.args, key) : { bin: spec.bin, args: spec.args };
+  const cmd = spec.id === 'gemini' ? geminiCommand(spec.bin, spec.args, key, node) : { bin: spec.bin, args: spec.args };
   return { ...cmd, env: { ...(spec.env ?? {}), ...key } };
 }
 
@@ -4919,7 +4919,7 @@ async function computerAcp(task: Task, place: Place, flavor: AcpFlavor, provider
   if (!info.caps.includes('mcp-relay') || !info.port) throw new Error(`Update Dreamshift on ${place.name}: its version cannot pass ${flavor.name}'s Dreamshift tools to the server yet.`);
   const log = (text: string) => addEvent(task.id, { kind: 'status', text });
   const cwd = await prepareMacFolder(person, task.id, task.cwd, log);
-  const cmd = agentCommand(task, flavor, provider);
+  const cmd = agentCommand(task, flavor, provider, info.node);
   const base = `http://127.0.0.1:${info.port}/servermcp/${task.id}`;
   const turn = openTurnMcpToken(task.id);
   return {

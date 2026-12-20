@@ -16,7 +16,7 @@ import { getPerson, isMultiplayer } from './people.ts';
 import { engineRelay, runAs, type RunAsChild } from './runas.ts';
 import { Acp, acpExited, rejectPermission, type AcpChild } from './antigravity.ts';
 import { acpFailure } from './turnfailure.ts';
-import { geminiCommand } from './geminiprofile.ts';
+import { GEMINI_PROBE, geminiCommand } from './geminiprofile.ts';
 import { agentEnv, learn, readPlan, wrapperMode, type AcpAgentSpec, type AcpPlan, type AcpSession, type Learned } from './acpagents.ts';
 import type { OptionDescriptor } from '../web/modeloptions.ts';
 import { acpAuthMethods, type AcpAuthMethod } from './loginmethods.ts';
@@ -231,9 +231,10 @@ async function probeNow(spec: AcpAgentSpec, person: string | null | undefined, k
       return r;
     }
   }
+  const keyProfile = spec.id === 'gemini' && !!env?.GEMINI_API_KEY;
   let child: AcpProcess;
   try {
-    child = acpSpawn(spec, person, env ? { env } : {});
+    child = acpSpawn(spec, person, { env, ...(keyProfile ? { args: [GEMINI_PROBE, ...spec.args] } : {}) });
   } catch (e) {
     return { ok: false, error: (e as Error).message, models: [] };
   }
@@ -243,7 +244,9 @@ async function probeNow(spec: AcpAgentSpec, person: string | null | undefined, k
   try {
     const init = await acp.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
     if (isFresh()) auths.set(`${spec.id}\0${person ?? ''}`, acpAuthMethods(init));
-    const cwd = perPerson() && person ? homeOf(getPerson(person)?.linuxUser ?? '') : os.homedir();
+    const home = perPerson() && person ? homeOf(getPerson(person)?.linuxUser ?? '') : os.homedir();
+    // Match the launcher's cd. Gemini CLI reloads settings for the ACP session directory.
+    const cwd = keyProfile ? path.join(home, '.dreamshift-gemini-key') : home;
     const s = await acp.request<AcpSession>('session/new', { cwd, mcpServers: [] });
     if (isFresh()) remember(spec, s, '', person, true);
     if (s.sessionId) await Promise.race([acp.request('session/close', { sessionId: s.sessionId }).catch(() => null), new Promise((res) => setTimeout(res, 2000))]);

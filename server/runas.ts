@@ -151,8 +151,8 @@ export function runAsCommand(person: RunAsPerson, mode: RunAsMode, argv: string[
     envArgs.push('--env', `${k}=${v}`);
   }
   // Older wrappers accept the key but can still use a saved Google login in the person's profile.
-  if ((mode === 'incognito' ? engine : mode) === 'acp-gemini' && opts.secrets?.GEMINI_API_KEY && !wrapperKnows(wrapperPath(), 'agent_secrets=gemini'))
-    throw new Error('Update taskdesk-as on this server to use a Gemini CLI API key safely.');
+  if ((mode === 'incognito' ? engine : mode) === 'acp-gemini' && opts.secrets?.GEMINI_API_KEY && !wrapperHasGeminiKeyProfile())
+    throw new Error(GEMINI_WRAPPER_UPDATE);
   const lines: string[] = [];
   for (const [k, v] of Object.entries(opts.secrets ?? {})) {
     if (!secretAllowed(mode === 'incognito' && engine !== 'claude' ? (engine as RunAsMode) : mode, k)) throw new Error(`runAs: secret key not allowed: ${k}`);
@@ -305,6 +305,10 @@ export function wrapperHasEngineRelay(file = wrapperPath(), relay = relayPath())
     return false;
   }
 }
+
+export const GEMINI_WRAPPER_UPDATE = 'Update taskdesk-as on this server to use a Gemini CLI API key safely.';
+// Keyed Gemini needs both the private profile and the probe's isolated working directory.
+export const wrapperHasGeminiKeyProfile = (file = wrapperPath()) => wrapperKnows(file, '--dreamshift-gemini-probe');
 
 /** The wrapper takes an agent's own API key as a secret in the modes agy and acp-* (an older one refuses it, and the
  *  agent would not start at all): only then does a shared server offer and pass agent keys. */

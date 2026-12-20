@@ -56,7 +56,7 @@ import { mayUse, normalizeCap } from '../serveraccounts.ts';
 import { overWindowCap } from '../fallback.ts';
 import { providerShares } from '../providersharing.ts';
 import { getPerson, isMultiplayer, listPeople } from '../people.ts';
-import { dropModels, setLocalKey, storeKeyFor } from '../providers.ts';
+import { dropModels, geminiKeyProblem, setLocalKey, storeKeyFor } from '../providers.ts';
 import { openTerminal, terminalOutput, writeTerminal } from '../terminal.ts';
 import { PASTE_CODE, providerSignInOf } from '../providersignin.ts';
 import { forwardToAgyLoopback, parseGoogleAuthUrl, parseGoogleCallbackInput } from '../agylogin.ts';
@@ -250,6 +250,12 @@ const withLimit = (st: ProviderStatus, person: string | null | undefined): Provi
   const notThere = isServer() ? macAgentProblem(st, person ?? null) : null;
   const runningTasks = takesCap(st) ? listTasks().filter((t) => t.status === 'working' && t.provider === st.id && (!mp() || t.owner === person)).length : undefined;
   const { limitOn: _limitOn, limitHits: _limitHits, ...pub } = st;
+  // Existing clients also derive Enter/Replace key from these fields, independently of the wizard.
+  if (geminiKeyProblem(st)) {
+    delete pub.key;
+    delete pub.keyCommand;
+    pub.loginMethods = pub.loginMethods.filter((m) => m.keyName !== st.key);
+  }
   // Claude can be signed in with every account limited. Only an eligible login can take the next task.
   if (!DEMO && st.kind === 'claude' && isServer() && !(mp() ? person && accountReadyFor(person) : serverAccountReady())) Object.assign(pub, { canTakeNew: false });
   return { ...pub, runningTasks, ...(notThere ? { places: { [MAC_PLACE]: notThere } } : {}), ...(viewer ? { accountGrants: providerShares.list(st.id, viewer, listPeople()), accountOrder: getSettings(viewer.id).providerAccountOrder?.[st.id] ?? [] } : {}), ...(email ? { email, emailReported: !!st.email } : {}), ...(limitedUntil ? { limitedUntil } : {}) };
@@ -811,6 +817,8 @@ export function register(router: Router) {
         const body = await readBody(req);
         const value = typeof body.value === 'string' ? body.value : '';
         try {
+          const problem = geminiKeyProblem(p);
+          if (problem && body.value !== '') return json(res, 400, { error: problem });
           // A replacement may belong to a different account. Its access must be granted again.
           forgetGrantsForKey(p.key, ctx.person);
           storeKeyFor(ctx.person, p.key, value);

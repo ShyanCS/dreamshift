@@ -351,6 +351,49 @@ const PEOPLE_JSON = JSON.stringify({
 });
 const T = (s: string) => `sk-ant-oat01-${s.padEnd(30, 'x')}`;
 
+test('an old shared wrapper cannot replace a Gemini key or revoke its grants, but the owner can still delete it', () => {
+  inMode({ TASKDESK_MODE: 'server', PEOPLE_JSON }, `
+    const fs = await import('node:fs');
+    const assert = await import('node:assert/strict');
+    const dir = process.env.TASKDESK_DATA;
+    process.env.TASKDESK_SECRETS_DIR = dir + '/secrets';
+    process.env.TASKDESK_ACP_GEMINI_BIN = dir + '/not-installed';
+    process.env.TASKDESK_RUNAS_WRAPPER = dir + '/old-wrapper';
+    fs.writeFileSync(process.env.TASKDESK_RUNAS_WRAPPER, 'agent=$2');
+    fs.writeFileSync(dir + '/people.json', process.env.PEOPLE_JSON);
+    const key = 'AGENT_GEMINI_GEMINI_API_KEY';
+    fs.writeFileSync(dir + '/providers.json', JSON.stringify([{ id: 'gemini', kind: 'acp', agent: 'gemini', name: 'Gemini CLI', key, models: [] }]));
+    const { callApi } = await import('./tools.ts');
+    const { readKeyFor, storeKeyFor, updateProvider } = await import('./providers.ts');
+    const { providerShares } = await import('./providersharing.ts');
+    const ctx = { person: 'alice', actor: { kind: 'person', person: 'alice' } };
+    const save = (value) => callApi(ctx, 'POST', '/api/providers/gemini/key', { value });
+    const status = async () => (await callApi(ctx, 'GET', '/api/providers/gemini/status?refresh=1')).body;
+    storeKeyFor('alice', key, 'original');
+    providerShares.observe('gemini', 'alice');
+    const old = await status();
+    assert.equal(old.key, undefined);
+    assert.equal(old.keyCommand, undefined);
+    assert.ok(!old.loginMethods.some((m) => m.keyName === key));
+    assert.equal(old.accountGrants.length, 1);
+    assert.throws(() => updateProvider('gemini', { key }), /Update taskdesk-as/);
+    const refused = await save('replacement');
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /Update taskdesk-as/);
+    assert.equal((await save(undefined)).status, 400);
+    assert.equal(readKeyFor(key, 'alice'), 'original');
+    assert.deepEqual((await status()).accountGrants, old.accountGrants);
+    assert.equal((await save('')).status, 200);
+    assert.equal(readKeyFor(key, 'alice'), null);
+    assert.deepEqual((await status()).accountGrants, []);
+    process.env.TASKDESK_RUNAS_WRAPPER = '../deploy/taskdesk-as';
+    assert.equal((await status()).key, key);
+    assert.equal((await save('replacement')).status, 200);
+    assert.equal(readKeyFor(key, 'alice'), 'replacement');
+    console.log('true');
+  `);
+});
+
 const mpProbe = `
 const fs = await import('node:fs');
 const path = await import('node:path');

@@ -344,14 +344,23 @@ test("an agent's own key and settings reach it on the computer, never what decid
   for (const k of ['PATH', 'HOME', 'SHELL', 'NODE_OPTIONS', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'BASH_ENV', 'CLAUDE_CONFIG_DIR', 'TASKDESK_DATA', 'lower_case']) assert.equal(agent.agentEnvOk(k), false, k);
 });
 
-test('paired computer selects the Gemini key profile in its own home', async () => {
+test('paired computer finds Gemini in ~/.local/bin even after a login shell resets PATH', async (t) => {
   const { geminiCommand } = await import('./geminiprofile.ts');
   const env = { GEMINI_API_KEY: 'dummy-computer-key' };
-  const cmd = geminiCommand(process.execPath, ['-e', 'console.log(JSON.stringify([process.env.GEMINI_CLI_HOME, !!process.env.GEMINI_API_KEY]))'], env);
+  const shell = path.join(dir, 'login-shell');
+  const previous = process.env.SHELL;
+  t.after(() => { process.env.SHELL = previous; });
+  // Simulate a login profile replacing the PATH supplied by the computer service.
+  fs.writeFileSync(shell, '#!/bin/sh\nexport PATH=/usr/bin:/bin\nshift\nexec /bin/sh -c "$@"\n', { mode: 0o755 });
+  process.env.SHELL = shell;
+  fs.writeFileSync(path.join(dir, '.local', 'bin', 'gemini'), `#!${process.execPath}
+console.log(JSON.stringify([process.env.GEMINI_CLI_HOME, !!process.env.GEMINI_API_KEY, process.argv.slice(2)]));
+`, { mode: 0o755 });
+  const cmd = geminiCommand('gemini', ['--acp'], env);
   const child = mc.spawnOnMac('ann', { argv: [cmd.bin, ...cmd.args], cwd, env, taskId: 'gemini-profile', label: 'Gemini CLI session', kind: 'agent' });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   const code = await new Promise((resolve) => child.on('exit', resolve));
   assert.equal(code, 0);
-  assert.deepEqual(JSON.parse(out), [path.join(dir, '.dreamshift-gemini-key'), true]);
+  assert.deepEqual(JSON.parse(out), [path.join(dir, '.dreamshift-gemini-key'), true, ['--acp']]);
 });

@@ -20,7 +20,7 @@ import { cleanEnv } from './env.ts';
 import { STATUS_OUT_CAP, capOutput } from './capout.ts';
 import { caps, isServer } from './mode.ts';
 import { getPerson, isMultiplayer, listPeople } from './people.ts';
-import { ACCOUNT_ID, runAs, wrapperHasAccounts, wrapperHasAgentKeys, wrapperHasSharedFrom } from './runas.ts';
+import { ACCOUNT_ID, GEMINI_WRAPPER_UPDATE, runAs, wrapperHasAccounts, wrapperHasAgentKeys, wrapperHasGeminiKeyProfile, wrapperHasSharedFrom } from './runas.ts';
 import { pickCredential, providerShares, type ProviderAccountGrant } from './providersharing.ts';
 import { Acp, AGY_SYSTEM, GOOGLE_VERIFICATION, agyBin, agyLoginArgs, googleModels, googleUsage, isGoogleModel, parseModels, parseUsage, rejectPermission, type UsageWindow } from './antigravity.ts';
 import { deleteProviderKey } from './tokenstore.ts';
@@ -456,6 +456,13 @@ export function updateProvider(id: string, patch: Partial<Pick<Provider, 'name' 
   return withCustomKey(next);
 }
 
+// A stale client can still submit a key after a wrapper downgrade. Check before changing the
+// provider, its vault entry or any sharing grants. An empty key always remains removable.
+export function geminiKeyProblem(p: { kind: string; agent?: string; key?: string }): string | undefined {
+  if (p.kind === 'acp' && p.agent === 'gemini' && p.key === agentStoreKey(p, 'GEMINI_API_KEY') && perPerson()
+    && (!wrapperHasGeminiKeyProfile() || !wrapperHasAgentKeys())) return GEMINI_WRAPPER_UPDATE;
+}
+
 /** An agent provider's key name (ACP agents, Antigravity): one of the env vars the agent names, kept under the agent's
  *  own store name (`agentStoreKey`, AGENT_<AGENT>_<VAR>), so it never reads or overwrites another provider's key. The
  *  env var name or the store name both work. A store name another provider already uses is refused. */
@@ -466,6 +473,8 @@ function agentKey(p: { id?: string; kind: string; agent?: string }, key: string 
   const env = agentKeyNames(p, auth).includes(k) ? k : agentEnvOf(p, k, auth);
   if (!env) throw new Error(`This agent takes no key named ${k}.`);
   const stored = agentStoreKey(p, env);
+  const problem = geminiKeyProblem({ ...p, key: stored });
+  if (problem) throw new Error(problem);
   if (listProviders().some((x) => x.id !== p.id && x.key === stored && (x.kind !== p.kind || x.agent !== p.agent))) throw new Error(`This agent takes no key named ${k}.`);
   return stored;
 }
@@ -1820,7 +1829,7 @@ const KIND_DOCS: Partial<Record<Kind, string>> = {
   lmstudio: 'https://lmstudio.ai/docs/developer',
 };
 
-const place = () => ({ server: isServer(), shared: perPerson(), agentKeys: perPerson() && wrapperHasAgentKeys() });
+const place = () => ({ server: isServer(), shared: perPerson(), agentKeys: perPerson() && wrapperHasAgentKeys(), geminiKeyProfile: perPerson() && wrapperHasGeminiKeyProfile() });
 const shq = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
 /** An ACP agent's start (for an ACP terminal sign-in method: the agent's command plus the method's args). */
 function acpStart(spec: AcpAgentSpec): string | null {

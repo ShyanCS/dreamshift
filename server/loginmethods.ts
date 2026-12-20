@@ -68,7 +68,7 @@ export function acpAuthMethods(init: unknown): AcpAuthMethod[] {
 
 /** Where Dreamshift runs: `server` (no browser on this machine for a localhost callback), `shared` (several people:
  *  keys in the token store, agents through the run-as wrapper, which passes an agent's own key as a secret). */
-export type MethodPlace = { server: boolean; shared: boolean; agentKeys?: boolean };
+export type MethodPlace = { server: boolean; shared: boolean; agentKeys?: boolean; geminiKeyProfile?: boolean };
 /** An agent's own key can reach it here: always on a computer or a one-person server; on a shared server when the
  *  run-as wrapper passes it (runas.ts wrapperHasAgentKeys). */
 const agentKeysHere = (place: MethodPlace) => !place.shared || !!place.agentKeys;
@@ -148,7 +148,8 @@ function acpMethods(p: { kind: string; agent?: string }, spec: AcpAgentSpec, pla
       if (!out.some((x) => x.keyName === keyName)) out.push({ id: `acp:${m.id}:${v}`, label: m.name, kind: 'key', keyName, hint: m.description || `The agent gets it as ${v}; no sign-in needed.`, ...(m.link ? { link: m.link, linkFromAgent: true } : {}) });
     }
   }
-  if (spec.keyEnv && agentKeysHere(place)) {
+  const canUseKey = spec.id !== 'gemini' || !place.shared || place.geminiKeyProfile;
+  if (spec.keyEnv && agentKeysHere(place) && canUseKey) {
     const keyName = agentStoreKey(p, spec.keyEnv);
     const link = spec.keyLink ?? spec.docs;
     if (!out.some((x) => x.keyName === keyName)) out.push({
