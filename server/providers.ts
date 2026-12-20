@@ -456,11 +456,13 @@ export function updateProvider(id: string, patch: Partial<Pick<Provider, 'name' 
   return withCustomKey(next);
 }
 
+const isGeminiApiKey = (p: { kind: string; agent?: string; key?: string }) =>
+  p.kind === 'acp' && p.agent === 'gemini' && p.key === agentStoreKey(p, 'GEMINI_API_KEY');
+
 // A stale client can still submit a key after a wrapper downgrade. Check before changing the
 // provider, its vault entry or any sharing grants. An empty key always remains removable.
 export function geminiKeyProblem(p: { kind: string; agent?: string; key?: string }): string | undefined {
-  if (p.kind === 'acp' && p.agent === 'gemini' && p.key === agentStoreKey(p, 'GEMINI_API_KEY') && perPerson()
-    && (!wrapperHasGeminiKeyProfile() || !wrapperHasAgentKeys())) return GEMINI_WRAPPER_UPDATE;
+  if (isGeminiApiKey(p) && perPerson() && !wrapperHasGeminiKeyProfile()) return GEMINI_WRAPPER_UPDATE;
 }
 
 /** An agent provider's key name (ACP agents, Antigravity): one of the env vars the agent names, kept under the agent's
@@ -483,12 +485,19 @@ function agentKey(p: { id?: string; kind: string; agent?: string }, key: string 
  *  the store name mapped back to the agent's env var here, at the start, and nowhere else. On a shared server the
  *  person's own key (their token store), which the run-as wrapper hands over as a secret on stdin (runas.ts
  *  secretAllowed). Never logged, never in an event, never argv. */
-export function agentKeyEnv(p: Provider, person: string | null | undefined): Record<string, string> | undefined {
-  if ((p.kind !== 'acp' && p.kind !== 'antigravity') || !p.key || (perPerson() && !wrapperHasAgentKeys())) return undefined;
+export function agentKeyEnv(p: Provider, person: string | null | undefined, destination: 'local' | 'remote' = 'local'): Record<string, string> | undefined {
+  if ((p.kind !== 'acp' && p.kind !== 'antigravity') || !p.key) return undefined;
   const env = agentEnvOf(p, p.key, p.agent ? authMethodsOf(p.agent, person) : []);
   if (!env) return undefined;
+  // Keep an explicit Gemini key visible to the launch checks even on wrappers without agent secrets.
+  // Dropping it here would silently start an unkeyed probe or turn with the saved Google sign-in.
+  const supportsKeys = !perPerson() || wrapperHasAgentKeys();
+  if (!supportsKeys && !isGeminiApiKey(p)) return undefined;
   // The same key the status and the turn use (readSharedKeyFor): a working own key, else a shared grant's key.
   const value = readSharedKeyFor(p, person).key;
+  // SSH and paired computers prepare the profile themselves. Keep the existing key forwarding
+  // requirement there. Local launches go through runAsCommand, which also checks profile support.
+  if (value && destination === 'remote' && !supportsKeys) throw new Error(GEMINI_WRAPPER_UPDATE);
   return value ? { [env]: value } : undefined;
 }
 

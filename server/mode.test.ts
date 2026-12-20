@@ -364,13 +364,30 @@ test('an old shared wrapper cannot replace a Gemini key or revoke its grants, bu
     const key = 'AGENT_GEMINI_GEMINI_API_KEY';
     fs.writeFileSync(dir + '/providers.json', JSON.stringify([{ id: 'gemini', kind: 'acp', agent: 'gemini', name: 'Gemini CLI', key, models: [] }]));
     const { callApi } = await import('./tools.ts');
-    const { readKeyFor, storeKeyFor, updateProvider } = await import('./providers.ts');
+    const { agentKeyEnv, getProvider, readKeyFor, storeKeyFor, updateProvider } = await import('./providers.ts');
+    const { runAsCommand } = await import('./runas.ts');
     const { providerShares } = await import('./providersharing.ts');
     const ctx = { person: 'alice', actor: { kind: 'person', person: 'alice' } };
     const save = (value) => callApi(ctx, 'POST', '/api/providers/gemini/key', { value });
     const status = async () => (await callApi(ctx, 'GET', '/api/providers/gemini/status?refresh=1')).body;
     storeKeyFor('alice', key, 'original');
     providerShares.observe('gemini', 'alice');
+    // Even before generic agent secrets were supported, a stored key must never turn into a Google login.
+    const generic = process.env.TASKDESK_RUNAS_WRAPPER;
+    process.env.TASKDESK_RUNAS_WRAPPER = dir + '/legacy-wrapper';
+    fs.writeFileSync(process.env.TASKDESK_RUNAS_WRAPPER, 'acp-gemini');
+    const start = () => runAsCommand({ linuxUser: 'td-alice' }, 'acp-gemini', ['--acp'], {
+      cwd: dir, secrets: agentKeyEnv(getProvider('gemini'), 'alice'),
+    });
+    const remoteKey = () => agentKeyEnv(getProvider('gemini'), 'alice', 'remote');
+    assert.throws(start, /Update taskdesk-as/);
+    assert.throws(remoteKey, /Update taskdesk-as/);
+    process.env.TASKDESK_ACP_GEMINI_BIN = process.execPath;
+    assert.match((await status()).status, /Update taskdesk-as/);
+    process.env.TASKDESK_ACP_GEMINI_BIN = dir + '/not-installed';
+    process.env.TASKDESK_RUNAS_WRAPPER = generic;
+    assert.throws(start, /Update taskdesk-as/);
+    assert.deepEqual(remoteKey(), { GEMINI_API_KEY: 'original' });
     const old = await status();
     assert.equal(old.key, undefined);
     assert.equal(old.keyCommand, undefined);
@@ -386,6 +403,9 @@ test('an old shared wrapper cannot replace a Gemini key or revoke its grants, bu
     assert.equal((await save('')).status, 200);
     assert.equal(readKeyFor(key, 'alice'), null);
     assert.deepEqual((await status()).accountGrants, []);
+    process.env.TASKDESK_RUNAS_WRAPPER = dir + '/legacy-wrapper';
+    assert.equal(start().stdinPrefix, '');
+    assert.equal(remoteKey(), undefined);
     process.env.TASKDESK_RUNAS_WRAPPER = '../deploy/taskdesk-as';
     assert.equal((await status()).key, key);
     assert.equal((await save('replacement')).status, 200);

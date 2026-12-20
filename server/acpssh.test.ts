@@ -113,7 +113,7 @@ fs.writeFileSync(path.join(data, 'providers.json'), JSON.stringify([
 fs.writeFileSync(path.join(data, 'places.json'), JSON.stringify([{ id: 'box', name: 'Box', ssh: 'box.example.com', home: dir }]));
 
 const store = await import('./store.ts');
-const { send } = await import('./runner.ts');
+const { send, handleMcp } = await import('./runner.ts');
 const { issuedMcpToken, mcpTokenFor } = await import('./authz.ts');
 const { setMcpDispatch } = await import('./mcpdispatch.ts');
 const { openMcpForward } = await import('./mcpforward.ts');
@@ -122,6 +122,7 @@ const { openMcpForward } = await import('./mcpforward.ts');
 const seen: { task: string; connector: string; body: unknown }[] = [];
 setMcpDispatch(async (task, connector, body) => {
   seen.push({ task, connector, body });
+  if (!connector && store.getTask(task)?.provider === 'gemini') return handleMcp(task, body as Parameters<typeof handleMcp>[1]);
   return { jsonrpc: '2.0', id: (body as { id: number }).id, result: { tools: [{ name: 'ask_user' }] } };
 });
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
@@ -218,7 +219,7 @@ test('when the hub stops answering /ping (silent SSH network drop), the remote w
   }
 });
 
-test('Gemini on SSH carries the transcript across profiles once and resumes the new session on the next turn', async () => {
+test('Gemini on SSH recovers a long chat across profiles once and keeps earlier messages searchable', async () => {
   const { storeKeyFor } = await import('./providers.ts');
   storeKeyFor(null, 'AGENT_GEMINI_GEMINI_API_KEY', 'dummy-gemini-key');
   fs.writeFileSync(path.join(remoteBin, 'gemini'), `#!${process.execPath}
@@ -226,14 +227,37 @@ const fs = require('node:fs');
 const home = process.env.GEMINI_CLI_HOME;
 const settings = JSON.parse(fs.readFileSync(home + '/.gemini/settings.json', 'utf8'));
 if (home !== process.env.HOME + '/.dreamshift-gemini-key' || settings.security.auth.selectedType !== 'gemini-api-key' || process.env.GEMINI_API_KEY !== 'dummy-gemini-key') process.exit(2);
+let resumed = false;
+let bridge;
 const out = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n');
 require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
   const { id, method, params } = JSON.parse(line);
   if (method === 'initialize') return out({ id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } });
-  if (method === 'session/load' && params.sessionId !== 'key-session') return out({ id, error: { code: -32603, message: 'Internal error' } });
-  if (method === 'session/new') return out({ id, result: { sessionId: 'key-session' } });
+  if (method === 'session/load') {
+    if (params.sessionId !== 'key-session') return out({ id, error: { code: -32603, message: 'Internal error' } });
+    resumed = true;
+    return out({ id, result: {} });
+  }
+  if (method === 'session/new') {
+    bridge = params.mcpServers.find(s => s.name === 'taskdesk');
+    return out({ id, result: { sessionId: 'key-session' } });
+  }
   if (method === 'session/prompt') {
-    const text = JSON.stringify(params.prompt).includes('PRIOR_SENTINEL') ? 'carried over' : 'resumed';
+    // Background checks can quote the chat too. Only capture turns ending in the user's request.
+    const prompt = params.prompt.map(part => part.text).join('');
+    const turn = /CHAT_TURN_([01])$/.exec(prompt);
+    if (turn) fs.writeFileSync(${JSON.stringify(path.join(log, 'gemini-turn-'))} + turn[1], prompt);
+    let text = resumed ? 'resumed' : 'carried over';
+    if (turn?.[1] === '0') {
+      // Use the restarted session's actual MCP command, socket and turn token.
+      const env = { ...process.env, ...Object.fromEntries(bridge.env.map(e => [e.name, e.value])) };
+      const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read_history', arguments: { query: 'silver' } } };
+      const reply = require('node:child_process').execFileSync(bridge.command, bridge.args, {
+        env, input: JSON.stringify(call) + '\\n', encoding: 'utf8', timeout: 5000,
+      });
+      const { result } = JSON.parse(reply);
+      if (!result.isError && result.content.some(part => part.text.includes('Use silver for the header'))) text = 'found earlier instruction';
+    }
     out({ method: 'session/update', params: { sessionId: 'key-session', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } } } });
     return out({ id, result: { stopReason: 'end_turn' } });
   }
@@ -241,16 +265,34 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
 });
 `, { mode: 0o755 });
   const t = store.createTask({ prompt: 'start', cwd: work, model: '', provider: 'gemini', place: 'box' });
-  store.addEvent(t.id, { kind: 'user', text: 'PRIOR_SENTINEL', mode: 'continue', by: 'person' });
+  // 44 messages, over 60k characters. The first goal survives the 40k limit, a later instruction drops out.
+  const messages = ['ORIGINAL_GOAL', 'Use silver for the header', ...Array(19).fill('Continue'), 'RECENT_DETAIL'];
+  for (const text of messages) {
+    store.addEvent(t.id, { kind: 'user', text, mode: 'continue', by: 'person' });
+    store.addEvent(t.id, { kind: 'assistant', text: 'Progress '.repeat(320) });
+  }
   store.updateTask(t.id, { sessionProvider: 'gemini', sessionId: 'old-session', sessionPlace: 'box' });
-  for (const answer of ['carried over', 'resumed']) {
-    await send(t.id, 'continue', 'continue', 'person');
+  for (const [i, answer] of ['found earlier instruction', 'resumed'].entries()) {
+    await send(t.id, `CHAT_TURN_${i}`, 'continue', 'person');
     await until(answer, () => !store.getTask(t.id)?.busy && store.getEvents(t.id).some((e) => e.kind === 'assistant' && e.text === answer), 12000, {
       detail: () => JSON.stringify(store.getEvents(t.id).map((e) => [e.kind, 'text' in e && e.text?.slice(0, 200)])),
     });
     assert.equal(store.getTask(t.id)?.sessionId, 'key-session');
     assert.equal(store.getTask(t.id)?.place, 'box');
   }
-  assert.equal(store.getEvents(t.id).filter((e) => e.kind === 'activity' && e.text.includes('Dreamshift transcript')).length, 1);
+  const first = fs.readFileSync(path.join(log, 'gemini-turn-0'), 'utf8');
+  const second = fs.readFileSync(path.join(log, 'gemini-turn-1'), 'utf8');
+  assert.ok(first.includes('ORIGINAL_GOAL') && first.includes('RECENT_DETAIL'));
+  assert.ok(!first.includes('Use silver for the header'));
+  assert.ok(first.includes('read_history'));
+  assert.ok(!second.includes('ORIGINAL_GOAL') && !second.includes('RECENT_DETAIL'));
+
+  const { toItem } = await import('../shared/items/chatitem.ts');
+  const notices = store.getEvents(t.id).filter((e) => e.kind === 'activity' && e.text.includes('Dreamshift transcript'));
+  assert.equal(notices.length, 1);
+  const item = toItem(notices[0]);
+  assert.ok(item?.type === 'activity');
+  assert.equal(item.summaryKey, 'New Gemini session');
+  assert.match(item.text, /older messages.*look them up/i);
   assert.ok(!JSON.stringify(store.getEvents(t.id)).includes('dummy-gemini-key'));
 });

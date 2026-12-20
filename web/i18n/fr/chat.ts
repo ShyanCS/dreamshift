@@ -649,6 +649,7 @@ export const FR_CHAT: Record<string, string> = {
   "Live progress": "Progression en direct",
   // Short labels for collapsed chat activity and status rows.
   "Model selected automatically": "Modèle choisi automatiquement",
+  "New Gemini session": "Nouvelle session Gemini",
   "Model upgraded": "Modèle amélioré",
   "Request failed": "Échec de la demande",
   "Folder unavailable": "Dossier indisponible",

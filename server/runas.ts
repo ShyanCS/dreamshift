@@ -308,7 +308,7 @@ export function wrapperHasEngineRelay(file = wrapperPath(), relay = relayPath())
 
 export const GEMINI_WRAPPER_UPDATE = 'Update taskdesk-as on this server to use a Gemini CLI API key safely.';
 // Keyed Gemini needs both the private profile and the probe's isolated working directory.
-export const wrapperHasGeminiKeyProfile = (file = wrapperPath()) => wrapperKnows(file, '--dreamshift-gemini-probe');
+export const wrapperHasGeminiKeyProfile = (file = wrapperPath()) => wrapperKnows(file, '--dreamshift-gemini-probe') && wrapperHasAgentKeys(file);
 
 /** The wrapper takes an agent's own API key as a secret in the modes agy and acp-* (an older one refuses it, and the
  *  agent would not start at all): only then does a shared server offer and pass agent keys. */

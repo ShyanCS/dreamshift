@@ -3,6 +3,7 @@
 // NewSession, Repeat, SoundPick, sound.ts, AccountRow.
 export const DE_CHAT: Record<string, string> = {
   "Model selected automatically": "Modell automatisch gewählt",
+  "New Gemini session": "Neue Gemini-Sitzung",
   "Model upgraded": "Modell hochgestuft",
   "Request failed": "Anfrage fehlgeschlagen",
   "Folder unavailable": "Ordner nicht verfügbar",

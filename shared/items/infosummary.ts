@@ -16,7 +16,7 @@ const activityLabels = {
 } as const;
 
 export const INFO_SUMMARY_KEYS = [
-  'Model selected automatically', 'Model upgraded', 'Waiting for room', 'Request failed',
+  'Model selected automatically', 'Model upgraded', 'New Gemini session', 'Waiting for room', 'Request failed',
   'Folder unavailable', 'Model provider removed', 'Run location removed',
   'Repository cloning', 'Folder created', 'Folder selected', 'Computer disconnected',
   'Chat moved', 'Run location selected', 'Trying again', 'Update needs attention', 'Chat status updated', 'Usage limit reached', 'Sign-in needed',
@@ -36,6 +36,7 @@ export function infoSummary(kind: string, text: string, opts: { act?: string; la
     if (opts.act === 'page' || opts.act === 'widget' || opts.act === 'overlap') return undefined;
     if (full.startsWith('Automatic: moved up to ')) return 'Model upgraded';
     if (full.startsWith('Automatic: ')) return 'Model selected automatically';
+    if (opts.act === 'provider' && full.startsWith('Gemini CLI could not resume ')) return 'New Gemini session';
     const act = opts.act as keyof typeof activityLabels | undefined;
     if (act && Object.hasOwn(activityLabels, act)) return activityLabels[act];
     return needsSummary(full) ? 'Chat activity' : undefined;

@@ -1,6 +1,7 @@
 // Spanish translations for the chat area.
 export const ES_CHAT: Record<string, string> = {
   "Model selected automatically": "Modelo elegido automáticamente",
+  "New Gemini session": "Nueva sesión de Gemini",
   "Model upgraded": "Modelo mejorado",
   "Request failed": "Error en la solicitud",
   "Folder unavailable": "Carpeta no disponible",

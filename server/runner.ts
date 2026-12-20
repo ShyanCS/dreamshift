@@ -4900,7 +4900,7 @@ async function remoteAcp(task: Task, place: Place, flavor: AcpFlavor, provider: 
 
 /** How an ACP agent starts on another machine: agy, or the agent's own command (its `bin`), with the provider's key. */
 function agentCommand(task: Task, flavor: AcpFlavor, provider: Provider, node = 'node') {
-  const key = { ...sessionZoneEnv(task), ...(agentKeyEnv(provider, task.owner ?? null) ?? {}) };
+  const key = { ...sessionZoneEnv(task), ...(agentKeyEnv(provider, task.owner ?? null, 'remote') ?? {}) };
   const spec = flavor.spec;
   if (!spec) return { bin: 'agy', args: ['acp'], env: key };
   const cmd = spec.id === 'gemini' ? geminiCommand(spec.bin, spec.args, key, node) : { bin: spec.bin, args: spec.args };
@@ -5271,7 +5271,7 @@ async function acpTurn(task: Task, run: Run, provider: Provider, message: string
       sessionId = sess.sessionId ?? null;
       if (!sessionId) throw new Error(`${flavor.name} started no session.`);
       if (spec?.id === 'gemini' && task.sessionId && task.sessionProvider === provider.id && !incog)
-        activity(task.id, 'provider', 'Gemini CLI could not resume the old session in this profile. Continuing in a new session with the Dreamshift transcript.');
+        activity(task.id, 'provider', 'Gemini CLI could not resume the previous session. The new session uses the Dreamshift transcript. If older messages are missing, ask Gemini to look them up in this chat.');
       if (run.fresh) saveSession(task.id, { sessionId, sessionProvider: provider.id });
       else updateTask(task.id, { sessionId, sessionProvider: provider.id, sessionPlace: placeOf(task).id, reportedContext: undefined });
       if (spec && !incog) message = withInstructions(append, message);
